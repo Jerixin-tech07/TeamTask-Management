@@ -7,11 +7,13 @@ const tursoUrl = process.env.TURSO_DATABASE_URL?.trim();
 const tursoAuthToken = process.env.TURSO_AUTH_TOKEN?.trim();
 const isVercel = Boolean(process.env.VERCEL);
 const isProduction = process.env.NODE_ENV === 'production';
-const forceLocal = process.env.FORCE_LOCAL_DB === 'true' || process.env.OFFLINE_MODE === 'true';
+const forceLocal = !isVercel && (
+  process.env.FORCE_LOCAL_DB === 'true' || process.env.OFFLINE_MODE === 'true'
+);
 
 let client = null;
 let isOfflineFallback = false;
-const localClient = createClient({ url: `file:${dbPath}` });
+const localClient = isVercel ? null : createClient({ url: `file:${dbPath}` });
 let mirrorInitialized = false;
 
 function createDbClient() {
@@ -60,6 +62,7 @@ function switchToLocalSqlite(reasonErr) {
 }
 
 async function mirrorRun(sql, params = []) {
+  if (isVercel) return;
   try {
     await ensureOfflineMirrorSchema();
     await localClient.execute({ sql, args: params });
@@ -69,6 +72,7 @@ async function mirrorRun(sql, params = []) {
 }
 
 async function queueOfflineWrite(sql, params = []) {
+  if (isVercel) return;
   try {
     await ensureOfflineMirrorSchema();
     await localClient.execute({
@@ -81,6 +85,7 @@ async function queueOfflineWrite(sql, params = []) {
 }
 
 async function ensureOfflineMirrorSchema() {
+  if (isVercel) return;
   await localClient.executeMultiple(`
     CREATE TABLE IF NOT EXISTS _offline_write_queue (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,6 +165,7 @@ async function ensureOfflineMirrorSchema() {
 }
 
 async function replayOfflineWrites() {
+  if (isVercel) return;
   await ensureOfflineMirrorSchema();
   const pending = await localClient.execute('SELECT * FROM _offline_write_queue ORDER BY id ASC');
   for (const row of pending.rows) {
@@ -178,6 +184,7 @@ async function replayOfflineWrites() {
 }
 
 async function syncTursoToOfflineMirror() {
+  if (isVercel) return;
   await ensureOfflineMirrorSchema();
   const tables = [
     'users', 'email_otps', 'tasks', 'task_assignments', 'task_submissions',
