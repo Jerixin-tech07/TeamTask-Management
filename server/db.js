@@ -233,7 +233,7 @@ const query = {
   run: async (sql, params = []) => {
     try {
       const result = await getActiveClient().execute({ sql, args: params });
-      if (tursoUrl && tursoAuthToken && !isOfflineFallback && !forceLocal) {
+      if (!isVercel && tursoUrl && tursoAuthToken && !isOfflineFallback && !forceLocal) {
         await mirrorRun(sql, params);
       } else if (isOfflineFallback) {
         await queueOfflineWrite(sql, params);
@@ -503,7 +503,7 @@ async function initDatabase() {
   // Seed designated Admin account (jerison1539@gmail.com / JeriADM07#)
   await seedInitialData();
 
-  if (tursoUrl && tursoAuthToken && !isOfflineFallback && !forceLocal) {
+  if (!isVercel && tursoUrl && tursoAuthToken && !isOfflineFallback && !forceLocal) {
     await ensureOfflineMirrorSchema();
     await replayOfflineWrites();
     await syncTursoToOfflineMirror();
