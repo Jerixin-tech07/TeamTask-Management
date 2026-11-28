@@ -4,7 +4,7 @@ const router = express.Router();
 const { query } = require('../db');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { chatUpload, categorizeMime } = require('../utils/uploader');
-const { sendTaskAssignedEmail, sendActivityEmail } = require('../mailer');
+const { sendTaskAssignedEmail, sendEmailSafely } = require('../mailer');
 
 function sharedGroupGuard(req, groupId) {
   if (req.user.role === 'admin') return Promise.resolve(true);
@@ -129,9 +129,9 @@ router.post('/:id/tasks', authenticateToken, requireAdmin, async (req, res) => {
         INSERT INTO notifications (user_id, title, message, type, link)
         VALUES (?, 'New Group Task Assigned', ?, 'task_assigned', '/tasks')
       `, [member.id, `You have been assigned to group "${group.name}" task: "${title.trim()}"`]);
-      sendTaskAssignedEmail(member.email, member.name, {
+      await sendEmailSafely(sendTaskAssignedEmail(member.email, member.name, {
         title: title.trim(), description: description || '', priority: priority || 'medium', deadline
-      }).catch(e => console.error('Group task email error:', e));
+      }), 'Group task assignment email');
     }
     if (req.app.get('io')) req.app.get('io').emit('task_created', { taskId, title: title.trim(), groupId });
     res.status(201).json({ success: true, message: 'Group task created and assigned.', taskId, groupId });

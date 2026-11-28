@@ -9,6 +9,7 @@ const {
   sendWelcomeEmail,
   sendAdminNewUserAlert,
   sendLoginNotificationEmail,
+  sendEmailSafely,
   getRecentEmails,
   getMailerStatus
 } = require('../mailer');
@@ -87,7 +88,7 @@ router.post('/send-otp', async (req, res) => {
 
     const message = mailResult.realEmailDelivered
       ? `A 6-digit verification code has been dispatched via SMTP to ${normalizedEmail}. Please check your inbox.`
-      : `A 6-digit verification code was generated. Notice: Real external SMTP credentials (SMTP_USER & SMTP_PASS) are not yet configured in .env. Code is viewable in Dev Mailbox & server terminal.`;
+      : `The verification code was generated, but email delivery is unavailable. Check SMTP configuration and Vercel runtime logs.`;
 
     return res.json({
       success: true,
@@ -223,12 +224,12 @@ router.post('/register', async (req, res) => {
     await query.run('DELETE FROM email_otps WHERE email = ?', [normalizedEmail]);
 
     // Send Welcome Email
-    sendWelcomeEmail(normalizedEmail, name.trim()).catch(e => console.error('Welcome email error:', e));
+    await sendEmailSafely(sendWelcomeEmail(normalizedEmail, name.trim()), 'Welcome email');
 
     // Send login notification email to registered user
     const ip = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || '127.0.0.1';
     const userAgent = req.headers['user-agent'] || 'Web Browser';
-    sendLoginNotificationEmail(normalizedEmail, name.trim(), ip, userAgent).catch(e => console.error('Login notification email error:', e));
+    await sendEmailSafely(sendLoginNotificationEmail(normalizedEmail, name.trim(), ip, userAgent), 'Registration login notification');
 
     // Notify Admins
     const admins = await query.all("SELECT id, email FROM users WHERE role = 'admin'");
@@ -240,11 +241,11 @@ router.post('/register', async (req, res) => {
       `, [admin.id, `${name.trim()} (${normalizedEmail}) has successfully joined the workspace.`]);
 
       // Email notification to admin
-      sendAdminNewUserAlert(admin.email, {
+      await sendEmailSafely(sendAdminNewUserAlert(admin.email, {
         name: name.trim(),
         email: normalizedEmail,
         department: department || 'Student'
-      }).catch(e => console.error('Admin alert error:', e));
+      }), 'New user admin alert');
     }
 
     // Record login activity
@@ -436,7 +437,7 @@ router.post('/login', async (req, res) => {
     const userAgent = req.headers['user-agent'] || 'Web Browser';
 
     // Send login notification email to registered user
-    sendLoginNotificationEmail(user.email, user.name, ip, userAgent).catch(e => console.error('Login notification email error:', e));
+    await sendEmailSafely(sendLoginNotificationEmail(user.email, user.name, ip, userAgent), 'Login notification');
 
     // Log successful login
     await logLoginActivity(req, {
@@ -533,7 +534,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
 
     const message = mailResult.realEmailDelivered
       ? `A 6-digit password reset code has been sent to ${normalizedEmail}.`
-      : `A 6-digit reset code was generated. View it in Dev Mailbox (SMTP not configured).`;
+      : `The reset code was generated, but email delivery is unavailable. Check SMTP configuration and Vercel runtime logs.`;
 
     return res.json({
       success: true,
@@ -638,7 +639,7 @@ router.post('/change-password/send-otp', authenticateToken, async (req, res) => 
     const mailResult = await sendOtpEmail(user.email, otp);
     const message = mailResult.realEmailDelivered
       ? `A 6-digit verification code has been sent to ${user.email}.`
-      : `Code generated. View in Dev Mailbox (SMTP not configured).`;
+      : `The verification code was generated, but email delivery is unavailable. Check SMTP configuration and Vercel runtime logs.`;
 
     return res.json({ success: true, message });
   } catch (err) {

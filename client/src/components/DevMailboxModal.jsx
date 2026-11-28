@@ -120,11 +120,17 @@ export default function DevMailboxModal({ isOpen, onClose, onSelectOtp }) {
             <span style={{ color: mailerStatus?.isConfigured ? '#34d399' : '#fbbf24', fontWeight: 600 }}>
               {mailerStatus?.isConfigured
                 ? `Real SMTP Connected (${mailerStatus.user} via ${mailerStatus.host}:${mailerStatus.port})`
-                : 'External SMTP Not Configured in .env (Emails & OTPs safely inspected below)'}
+                : mailerStatus?.setupState === 'verification_failed'
+                  ? `SMTP verification failed${mailerStatus.setupError?.responseCode ? ` (code ${mailerStatus.setupError.responseCode})` : ''}. Check Vercel runtime logs.`
+                  : mailerStatus?.setupState === 'credentials_missing'
+                    ? 'SMTP is enabled, but SMTP_USER or SMTP_PASS is missing in Production.'
+                    : mailerStatus?.setupState === 'disabled'
+                      ? 'SMTP delivery is disabled. Set SMTP_ENABLED=true in Production.'
+                      : 'SMTP has not been verified. Check Production environment variables and runtime logs.'}
             </span>
           </div>
           <span style={{ fontSize: '11px', color: 'var(--text-faint)' }}>
-            {mailerStatus?.isConfigured ? 'Live Delivery Active' : 'Setup in .env to send live'}
+            {mailerStatus?.isConfigured ? 'Live Delivery Active' : 'Live delivery unavailable'}
           </span>
         </div>
 

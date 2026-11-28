@@ -4,7 +4,7 @@ const path = require('path');
 const { query } = require('../db');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { submissionUpload, categorizeMime } = require('../utils/uploader');
-const { sendTaskAssignedEmail, sendActivityEmail, sendSubmissionEmail } = require('../mailer');
+const { sendTaskAssignedEmail, sendActivityEmail, sendSubmissionEmail, sendEmailSafely } = require('../mailer');
 
 // Get all tasks (Admin sees all; User sees ONLY tasks assigned to them)
 router.get('/', authenticateToken, async (req, res) => {
@@ -150,12 +150,12 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       // Look up user email to send notification email
       const assignedUser = await query.get('SELECT name, email FROM users WHERE id = ?', [userId]);
       if (assignedUser) {
-        sendTaskAssignedEmail(assignedUser.email, assignedUser.name, {
+        await sendEmailSafely(sendTaskAssignedEmail(assignedUser.email, assignedUser.name, {
           title: title.trim(),
           description: description || '',
           priority: priority || 'medium',
           deadline
-        }).catch(e => console.error('Error sending task email to user:', e));
+        }), 'Task assignment email');
       }
     }
 
@@ -213,12 +213,12 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
 
         const assignedUser = await query.get('SELECT name, email FROM users WHERE id = ?', [uid]);
         if (assignedUser) {
-          sendTaskAssignedEmail(assignedUser.email, assignedUser.name, {
+          await sendEmailSafely(sendTaskAssignedEmail(assignedUser.email, assignedUser.name, {
             title: title.trim(),
             description: description || '',
             priority: priority || 'medium',
             deadline
-          }).catch(e => console.error('Error sending task email to user:', e));
+          }), 'Task assignment email');
         }
       }
 
@@ -308,11 +308,11 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
           admin.id,
           `${req.user.name} changed status of "${task ? task.title : 'Task'}" to ${status.replace('_', ' ').toUpperCase()}`
         ]);
-        sendActivityEmail(admin.email, admin.name || 'Administrator', {
+        await sendEmailSafely(sendActivityEmail(admin.email, admin.name || 'Administrator', {
           title: 'Task Status Updated',
           message: `${req.user.name} changed "${task ? task.title : 'Task'}" to ${status.replace('_', ' ').toUpperCase()}.`,
           link: '/tasks'
-        }).catch(e => console.error('Task activity email error:', e));
+        }), 'Task status activity email');
       }
     }
 
@@ -400,12 +400,12 @@ router.post('/:id/submit', authenticateToken, submissionUpload.single('file'), a
         admin.id,
         `${req.user.name} submitted work & proof files for task: "${task ? task.title : 'Task'}"`
       ]);
-      sendSubmissionEmail(admin.email, {
+      await sendEmailSafely(sendSubmissionEmail(admin.email, {
         userName: req.user.name,
         fileName: file.originalname,
         taskTitle: task ? task.title : 'Task',
         notes: notes || ''
-      }).catch(e => console.error('Submission email notification error:', e));
+      }), 'Task submission email');
     }
 
     if (req.app.get('io')) {

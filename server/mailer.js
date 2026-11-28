@@ -4,39 +4,70 @@ const emailInboxMemory = [];
 
 let transporter = null;
 let isDevMode = true;
+let smtpSetupState = 'not_initialized';
+let smtpSetupError = null;
 
 async function setupTransporter() {
-  const isEnabled = process.env.SMTP_ENABLED === 'true';
+  const isEnabled = process.env.SMTP_ENABLED?.trim().toLowerCase() === 'true';
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.replace(/\s/g, '');
 
-  if (isEnabled && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    try {
-      transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST || 'smtp.gmail.com',
-        port: parseInt(process.env.SMTP_PORT || '587', 10),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS
-        }
-      });
-      await transporter.verify();
-      isDevMode = false;
-      console.log('[MAILER] Real SMTP Transporter initialized successfully with:', process.env.SMTP_USER);
-      return;
-    } catch (err) {
-      console.warn('[MAILER] Warning: Failed to connect to configured SMTP server:', err.message);
-      console.warn('[MAILER] Falling back to Development Mailer (OTPs and emails are logged and accessible in UI Dev Mailbox).');
-    }
+  if (!isEnabled) {
+    transporter = null;
+    isDevMode = true;
+    smtpSetupState = 'disabled';
+    smtpSetupError = null;
+    console.warn('[MAILER] SMTP delivery is disabled. Set SMTP_ENABLED=true in the deployment environment.');
+    return;
   }
 
-  // Fallback: in-memory + console logger
-  isDevMode = true;
-  console.log('[MAILER] Running in Development Mailer mode. Emails are logged and previewable via Dev Mailbox.');
+  if (!smtpUser || !smtpPass) {
+    transporter = null;
+    isDevMode = true;
+    smtpSetupState = 'credentials_missing';
+    smtpSetupError = null;
+    console.error('[MAILER] SMTP is enabled, but SMTP_USER or SMTP_PASS is missing.');
+    return;
+  }
+
+  try {
+    transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST?.trim() || 'smtp.gmail.com',
+      port: parseInt(process.env.SMTP_PORT || '587', 10),
+      secure: process.env.SMTP_SECURE?.trim().toLowerCase() === 'true',
+      auth: {
+        user: smtpUser,
+        pass: smtpPass
+      }
+    });
+    await transporter.verify();
+    isDevMode = false;
+    smtpSetupState = 'verified';
+    smtpSetupError = null;
+    console.log('[MAILER] Real SMTP transporter verified successfully.');
+  } catch (err) {
+    transporter = null;
+    isDevMode = true;
+    smtpSetupState = 'verification_failed';
+    smtpSetupError = {
+      code: err.code || null,
+      responseCode: err.responseCode || null,
+      message: err.message || 'SMTP verification failed.'
+    };
+    console.error('[MAILER] SMTP verification failed:', smtpSetupError);
+  }
 }
 
 function getMailerStatus() {
   return {
     isConfigured: !isDevMode && !!transporter,
+    enabled: process.env.SMTP_ENABLED?.trim().toLowerCase() === 'true',
+    credentialsPresent: !!process.env.SMTP_USER?.trim() && !!process.env.SMTP_PASS?.trim(),
+    setupState: smtpSetupState,
+    setupError: smtpSetupError ? {
+      code: smtpSetupError.code,
+      responseCode: smtpSetupError.responseCode
+    } : null,
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: parseInt(process.env.SMTP_PORT || '587', 10),
     secure: process.env.SMTP_SECURE === 'true',
@@ -90,6 +121,19 @@ async function sendMail({ to, subject, html, text }) {
       needsSmtpConfig: true,
       message: 'Email saved to database and dev inspector. Real SMTP dispatch requires SMTP_USER and SMTP_PASS in .env.'
     };
+  }
+}
+
+async function sendEmailSafely(emailPromise, context) {
+  try {
+    const result = await emailPromise;
+    if (!result?.realEmailDelivered) {
+      console.error(`[MAILER] ${context} was not delivered. SMTP state: ${smtpSetupState}.`);
+    }
+    return result;
+  } catch (err) {
+    console.error(`[MAILER] ${context} failed:`, err.message);
+    return { success: false, realEmailDelivered: false, error: err.message };
   }
 }
 
@@ -299,6 +343,7 @@ module.exports = {
   sendMessageEmail,
   sendActivityEmail,
   sendSubmissionEmail,
+  sendEmailSafely,
   getRecentEmails,
   getMailerStatus
 };
