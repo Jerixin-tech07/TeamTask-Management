@@ -400,18 +400,9 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ success: false, message: 'Account is suspended. Please contact your administrator.' });
     }
 
-    let isMatch = await bcrypt.compare(password, user.password_hash);
-    const rawEnvPass = process.env.DEFAULT_ADMIN_PASSWORD;
-    const masterAdminPass = (rawEnvPass && rawEnvPass !== 'JeriADM07' ? rawEnvPass : 'JeriADM07#');
-    if (!isMatch && isDesignatedAdmin && password === masterAdminPass) {
-      const salt = await bcrypt.genSalt(10);
-      const newHash = await bcrypt.hash(password, salt);
-      await query.run('UPDATE users SET password_hash = ?, role = "admin", status = "active" WHERE id = ?', [newHash, user.id]);
-      user.password_hash = newHash;
-      user.role = 'admin';
-      user.status = 'active';
-      isMatch = true;
-    }
+    // Never rewrite or reset an existing stored password during login.
+    // Password changes are handled only by the verified forgot/change-password flows.
+    const isMatch = await bcrypt.compare(password, user.password_hash);
 
     if (!isMatch) {
       await logLoginActivity(req, {

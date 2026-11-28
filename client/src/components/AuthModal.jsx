@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, User, Briefcase, ArrowRight, CheckCircle2, ShieldCheck, KeyRound, Sparkles, Calendar, RotateCcw, ZoomIn, Shield, AlertCircle } from 'lucide-react';
+import { Mail, Lock, User, Briefcase, ArrowRight, CheckCircle2, ShieldCheck, KeyRound, Sparkles, Calendar, RotateCcw, ZoomIn, Shield, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import websiteLogo from '../assets/Website Logo.png';
 import LogoLightboxModal from './LogoLightboxModal';
@@ -14,11 +14,13 @@ export default function AuthModal({ onOpenDevMailbox }) {
   // User Sign In Form State
   const [userEmail, setUserEmail] = useState('');
   const [userPassword, setUserPassword] = useState('');
+  const [showUserPassword, setShowUserPassword] = useState(false);
   const [userLoginError, setUserLoginError] = useState(null);
 
   // Admin Sign In Form State (Default designated admin email)
   const [adminEmail, setAdminEmail] = useState('jerison1539@gmail.com');
   const [adminPassword, setAdminPassword] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState(null);
 
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -31,6 +33,7 @@ export default function AuthModal({ onOpenDevMailbox }) {
   const [regDepartment, setRegDepartment] = useState('Student');
   const [regOtp, setRegOtp] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
@@ -43,6 +46,7 @@ export default function AuthModal({ onOpenDevMailbox }) {
   const [fpOtp, setFpOtp] = useState('');
   const [fpPassword, setFpPassword] = useState('');
   const [fpConfirmPassword, setFpConfirmPassword] = useState('');
+  const [showFpPassword, setShowFpPassword] = useState(false);
   const [isFpSending, setIsFpSending] = useState(false);
   const [isFpVerifying, setIsFpVerifying] = useState(false);
   const [isFpResetting, setIsFpResetting] = useState(false);
@@ -471,11 +475,17 @@ export default function AuthModal({ onOpenDevMailbox }) {
                   <div style={{ position: 'relative' }}>
                     <Lock size={16} style={{ position: 'absolute', left: '12px', top: '13px', color: 'var(--text-faint)' }} />
                     <input
-                      type="password" required placeholder="Enter member password"
-                      className="form-input" style={{ paddingLeft: '38px' }}
+                      type={showUserPassword ? 'text' : 'password'} required placeholder="Enter member password"
+                      className="form-input" style={{ paddingLeft: '38px', paddingRight: '42px' }}
                       value={userPassword}
                       onChange={(e) => { setUserPassword(e.target.value); if (userLoginError) setUserLoginError(null); }}
                     />
+                    <button type="button" onClick={() => setShowUserPassword(v => !v)}
+                      aria-label={showUserPassword ? 'Hide member password' : 'Show member password'}
+                      aria-pressed={showUserPassword}
+                      style={{ position: 'absolute', right: '10px', top: '9px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                      {showUserPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                   </div>
                 </div>
                 <button
@@ -576,11 +586,17 @@ export default function AuthModal({ onOpenDevMailbox }) {
                   <div style={{ position: 'relative' }}>
                     <Lock size={16} style={{ position: 'absolute', left: '12px', top: '13px', color: '#fbbf24' }} />
                     <input
-                      type="password" required placeholder="Enter administrator password"
-                      className="form-input" style={{ paddingLeft: '38px', borderColor: 'rgba(245, 158, 11, 0.3)' }}
+                      type={showAdminPassword ? 'text' : 'password'} required placeholder="Enter administrator password"
+                      className="form-input" style={{ paddingLeft: '38px', paddingRight: '42px', borderColor: 'rgba(245, 158, 11, 0.3)' }}
                       value={adminPassword}
                       onChange={(e) => { setAdminPassword(e.target.value); if (adminLoginError) setAdminLoginError(null); }}
                     />
+                    <button type="button" onClick={() => setShowAdminPassword(v => !v)}
+                      aria-label={showAdminPassword ? 'Hide administrator password' : 'Show administrator password'}
+                      aria-pressed={showAdminPassword}
+                      style={{ position: 'absolute', right: '10px', top: '9px', border: 'none', background: 'transparent', color: '#fbbf24', cursor: 'pointer', padding: '4px' }}>
+                      {showAdminPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                   </div>
                 </div>
                 <button
@@ -753,8 +769,13 @@ export default function AuthModal({ onOpenDevMailbox }) {
                     <label className="form-label">Create Password</label>
                     <div style={{ position: 'relative' }}>
                       <Lock size={16} style={{ position: 'absolute', left: '12px', top: '13px', color: 'var(--text-faint)' }} />
-                      <input type="password" required minLength={6} placeholder="At least 6 characters" className="form-input"
-                        style={{ paddingLeft: '38px' }} value={regPassword} onChange={(e) => setRegPassword(e.target.value)} />
+                      <input type={showRegPassword ? 'text' : 'password'} required minLength={6} placeholder="At least 6 characters" className="form-input"
+                        style={{ paddingLeft: '38px', paddingRight: '42px' }} value={regPassword} onChange={(e) => setRegPassword(e.target.value)} />
+                      <button type="button" onClick={() => setShowRegPassword(v => !v)}
+                        aria-label={showRegPassword ? 'Hide password' : 'Show password'} aria-pressed={showRegPassword}
+                        style={{ position: 'absolute', right: '10px', top: '9px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                        {showRegPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
                     </div>
                   </div>
                   <button type="submit" disabled={isRegistering || regPassword.length < 6} className="btn btn-primary"
@@ -845,16 +866,21 @@ export default function AuthModal({ onOpenDevMailbox }) {
                     <label className="form-label">New Password</label>
                     <div style={{ position: 'relative' }}>
                       <Lock size={16} style={{ position: 'absolute', left: '12px', top: '13px', color: 'var(--text-faint)' }} />
-                      <input type="password" required minLength={6} placeholder="Min 6 characters" className="form-input"
-                        style={{ paddingLeft: '38px' }} value={fpPassword} onChange={(e) => setFpPassword(e.target.value)} />
+                      <input type={showFpPassword ? 'text' : 'password'} required minLength={6} placeholder="Min 6 characters" className="form-input"
+                        style={{ paddingLeft: '38px', paddingRight: '42px' }} value={fpPassword} onChange={(e) => setFpPassword(e.target.value)} />
+                      <button type="button" onClick={() => setShowFpPassword(v => !v)}
+                        aria-label={showFpPassword ? 'Hide password' : 'Show password'} aria-pressed={showFpPassword}
+                        style={{ position: 'absolute', right: '10px', top: '9px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                        {showFpPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
                     </div>
                   </div>
                   <div className="form-group">
                     <label className="form-label">Confirm New Password</label>
                     <div style={{ position: 'relative' }}>
                       <Lock size={16} style={{ position: 'absolute', left: '12px', top: '13px', color: 'var(--text-faint)' }} />
-                      <input type="password" required minLength={6} placeholder="Re-enter password" className="form-input"
-                        style={{ paddingLeft: '38px', borderColor: fpConfirmPassword && fpPassword !== fpConfirmPassword ? '#ef4444' : undefined }}
+                      <input type={showFpPassword ? 'text' : 'password'} required minLength={6} placeholder="Re-enter password" className="form-input"
+                        style={{ paddingLeft: '38px', paddingRight: '42px', borderColor: fpConfirmPassword && fpPassword !== fpConfirmPassword ? '#ef4444' : undefined }}
                         value={fpConfirmPassword} onChange={(e) => setFpConfirmPassword(e.target.value)} />
                     </div>
                     {fpConfirmPassword && fpPassword !== fpConfirmPassword && (

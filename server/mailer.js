@@ -246,6 +246,44 @@ async function sendLoginNotificationEmail(userEmail, userName, ip, userAgent) {
   });
 }
 
+async function sendMessageEmail(userEmail, userName, message) {
+  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const html = `
+    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
+      <h2 style="color:#4f46e5">New Team Task Message</h2>
+      <p>Hello <strong>${userName}</strong>,</p>
+      <p><strong>${message.senderName}</strong> sent you a message:</p>
+      <blockquote style="border-left:4px solid #6366f1;margin:16px 0;padding:12px;background:#f8fafc">${message.content || 'A file attachment was sent.'}</blockquote>
+      <p><a href="${appUrl}/chat" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">Open Chat</a></p>
+    </div>`;
+  return sendMail({ to: userEmail, subject: `[New Message] ${message.senderName}`, html });
+}
+
+async function sendActivityEmail(userEmail, userName, activity) {
+  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const link = activity.link ? `${appUrl}${activity.link}` : `${appUrl}/tasks`;
+  const html = `
+    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
+      <h2 style="color:#4f46e5">${activity.title}</h2>
+      <p>Hello <strong>${userName}</strong>,</p>
+      <p>${activity.message}</p>
+      <p><a href="${link}" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">View in Team Task</a></p>
+    </div>`;
+  return sendMail({ to: userEmail, subject: `[Team Activity] ${activity.title}`, html });
+}
+
+async function sendSubmissionEmail(adminEmail, submission) {
+  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const html = `
+    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
+      <h2 style="color:#4f46e5">New Work Submission</h2>
+      <p><strong>${submission.userName}</strong> submitted <strong>${submission.fileName}</strong> for "${submission.taskTitle}".</p>
+      ${submission.notes ? `<p>Notes: ${submission.notes}</p>` : ''}
+      <p><a href="${appUrl}/tasks" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">Review Submissions</a></p>
+    </div>`;
+  return sendMail({ to: adminEmail, subject: `[Submission] ${submission.taskTitle} - ${submission.userName}`, html });
+}
+
 function getRecentEmails() {
   return emailInboxMemory;
 }
@@ -258,6 +296,9 @@ module.exports = {
   sendAdminNewUserAlert,
   sendTaskAssignedEmail,
   sendLoginNotificationEmail,
+  sendMessageEmail,
+  sendActivityEmail,
+  sendSubmissionEmail,
   getRecentEmails,
   getMailerStatus
 };

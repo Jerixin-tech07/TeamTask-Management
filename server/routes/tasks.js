@@ -4,7 +4,7 @@ const path = require('path');
 const { query } = require('../db');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { submissionUpload, categorizeMime } = require('../utils/uploader');
-const { sendTaskAssignedEmail } = require('../mailer');
+const { sendTaskAssignedEmail, sendActivityEmail, sendSubmissionEmail } = require('../mailer');
 
 // Get all tasks (Admin sees all; User sees ONLY tasks assigned to them)
 router.get('/', authenticateToken, async (req, res) => {
@@ -299,7 +299,7 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
     // If a normal user marked as completed or in_progress, notify the admin
     if (req.user.role === 'user') {
       const task = await query.get('SELECT title FROM tasks WHERE id = ?', [taskId]);
-      const admins = await query.all("SELECT id FROM users WHERE role = 'admin'");
+      const admins = await query.all("SELECT id, name, email FROM users WHERE role = 'admin'");
       for (const admin of admins) {
         await query.run(`
           INSERT INTO notifications (user_id, title, message, type, link)
@@ -308,6 +308,11 @@ router.patch('/:id/status', authenticateToken, async (req, res) => {
           admin.id,
           `${req.user.name} changed status of "${task ? task.title : 'Task'}" to ${status.replace('_', ' ').toUpperCase()}`
         ]);
+        sendActivityEmail(admin.email, admin.name || 'Administrator', {
+          title: 'Task Status Updated',
+          message: `${req.user.name} changed "${task ? task.title : 'Task'}" to ${status.replace('_', ' ').toUpperCase()}.`,
+          link: '/tasks'
+        }).catch(e => console.error('Task activity email error:', e));
       }
     }
 
@@ -386,7 +391,7 @@ router.post('/:id/submit', authenticateToken, submissionUpload.single('file'), a
 
     // Notify admins
     const task = await query.get('SELECT title FROM tasks WHERE id = ?', [taskId]);
-    const admins = await query.all("SELECT id FROM users WHERE role = 'admin'");
+    const admins = await query.all("SELECT id, name, email FROM users WHERE role = 'admin'");
     for (const admin of admins) {
       await query.run(`
         INSERT INTO notifications (user_id, title, message, type, link)
@@ -395,6 +400,12 @@ router.post('/:id/submit', authenticateToken, submissionUpload.single('file'), a
         admin.id,
         `${req.user.name} submitted work & proof files for task: "${task ? task.title : 'Task'}"`
       ]);
+      sendSubmissionEmail(admin.email, {
+        userName: req.user.name,
+        fileName: file.originalname,
+        taskTitle: task ? task.title : 'Task',
+        notes: notes || ''
+      }).catch(e => console.error('Submission email notification error:', e));
     }
 
     if (req.app.get('io')) {

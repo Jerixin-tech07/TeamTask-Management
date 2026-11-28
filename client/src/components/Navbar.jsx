@@ -61,6 +61,7 @@ export default function Navbar({
     { id: 'tasks', label: 'Tasks Management', icon: <CheckSquare size={16} /> },
     { id: 'logs', label: 'Login Activity', icon: <TableProperties size={16} /> },
     { id: 'team', label: 'Team Members', icon: <Users size={16} /> },
+    { id: 'groups', label: 'Group Tasks & Chat', icon: <Users size={16} /> },
     { id: 'credentials', label: 'User Credentials', icon: <Shield size={16} /> },
     { id: 'files', label: 'User Files & Media', icon: <FolderOpen size={16} /> },
     { id: 'chat', label: 'Private Messages', icon: <ChatIcon size={16} /> },
@@ -68,6 +69,7 @@ export default function Navbar({
 
   const userNavItems = [
     { id: 'tasks', label: 'My Assigned Tasks', icon: <CheckSquare size={16} /> },
+    { id: 'groups', label: 'My Groups', icon: <Users size={16} /> },
     { id: 'chat', label: 'Chat with Admin', icon: <ChatIcon size={16} /> },
     { id: 'files', label: 'My Uploaded Files', icon: <FolderOpen size={16} /> },
   ];

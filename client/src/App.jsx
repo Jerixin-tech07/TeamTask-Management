@@ -21,6 +21,7 @@ import SpreadsheetLogsView from './views/SpreadsheetLogsView';
 import TeamMembersView from './views/TeamMembersView';
 import FilesManagerView from './views/FilesManagerView';
 import ChatView from './views/ChatView';
+import GroupsView from './views/GroupsView';
 
 function MainApp() {
   const { isAuthenticated, user, isLoading, showLaunchScreen, dismissLaunchScreen } = useAuth();
@@ -151,6 +152,10 @@ function MainApp() {
             onPreviewFile={(file) => setPreviewFile(file)}
             onViewProfile={(contact) => setSelectedUserProfileId(contact.id)}
           />
+        )}
+
+        {activeView === 'groups' && (
+          <GroupsView onViewProfile={(memberId) => setSelectedUserProfileId(memberId)} />
         )}
       </main>
 

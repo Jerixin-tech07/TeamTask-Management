@@ -139,7 +139,16 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
     }
 
     if (req.user.role !== 'admin' && req.user.id !== targetId) {
-      return res.status(403).json({ success: false, message: 'Access denied. You can only view your own profile.' });
+      const sharedGroup = await query.get(`
+        SELECT 1
+        FROM task_group_members mine
+        JOIN task_group_members theirs ON theirs.group_id = mine.group_id
+        WHERE mine.user_id = ? AND theirs.user_id = ?
+        LIMIT 1
+      `, [req.user.id, targetId]);
+      if (!sharedGroup) {
+        return res.status(403).json({ success: false, message: 'Access denied. You can only view profiles of members in your groups.' });
+      }
     }
 
     const userProfile = await query.get(`
