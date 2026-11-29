@@ -8,7 +8,7 @@ const fs = require('fs');
 const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 
-const { initDatabase, query, getDatabaseStatus } = require('./db');
+const { initDatabase, query } = require('./db');
 const { setupTransporter } = require('./mailer');
 const { JWT_SECRET } = require('./middleware/auth');
 
@@ -18,7 +18,6 @@ const userRoutes = require('./routes/users');
 const chatRoutes = require('./routes/chat');
 const fileRoutes = require('./routes/files');
 const notificationRoutes = require('./routes/notifications');
-const groupRoutes = require('./routes/groups');
 
 const app = express();
 const server = http.createServer(app);
@@ -82,18 +81,6 @@ io.on('connection', (socket) => {
   const user = socket.user;
   const userRoom = `user_${user.id}`;
   socket.join(userRoom);
-  query.all(`
-    SELECT group_id FROM task_group_members WHERE user_id = ?
-  `, [user.id]).then(groups => {
-    if (user.role === 'admin') {
-      socket.join('group_admin');
-      query.all('SELECT id FROM task_groups').then(allGroups => {
-        allGroups.forEach(group => socket.join(`group_${group.id}`));
-      }).catch(() => {});
-    } else {
-      groups.forEach(group => socket.join(`group_${group.group_id}`));
-    }
-  }).catch(() => {});
 
   console.log(`[SOCKET] User connected: ${user.name} (${user.email}) -> Room: ${userRoom}`);
 
@@ -118,7 +105,6 @@ app.use(['/api/users', '/users'], userRoutes);
 app.use(['/api/chat', '/chat'], chatRoutes);
 app.use(['/api/files', '/files'], fileRoutes);
 app.use(['/api/notifications', '/notifications'], notificationRoutes);
-app.use(['/api/groups', '/groups'], groupRoutes);
 
 // Health Check
 app.get(['/api/health', '/health'], (req, res) => {
@@ -127,8 +113,7 @@ app.get(['/api/health', '/health'], (req, res) => {
     timestamp: new Date().toISOString(),
     service: 'Team Task Management API',
     adminEmail: (process.env.DEFAULT_ADMIN_EMAIL || 'jerison1539@gmail.com').trim().toLowerCase(),
-    platform: process.env.VERCEL ? 'vercel-serverless' : 'node-server',
-    database: getDatabaseStatus()
+    platform: process.env.VERCEL ? 'vercel-serverless' : 'node-server'
   });
 });
 

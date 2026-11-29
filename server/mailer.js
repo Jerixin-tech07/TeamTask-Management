@@ -51,8 +51,7 @@ async function setupTransporter() {
     smtpSetupState = 'verification_failed';
     smtpSetupError = {
       code: err.code || null,
-      responseCode: err.responseCode || null,
-      message: err.message || 'SMTP verification failed.'
+      responseCode: err.responseCode || null
     };
     console.error('[MAILER] SMTP verification failed:', smtpSetupError);
   }
@@ -64,19 +63,17 @@ function getMailerStatus() {
     enabled: process.env.SMTP_ENABLED?.trim().toLowerCase() === 'true',
     credentialsPresent: !!process.env.SMTP_USER?.trim() && !!process.env.SMTP_PASS?.trim(),
     setupState: smtpSetupState,
-    setupError: smtpSetupError ? {
-      code: smtpSetupError.code,
-      responseCode: smtpSetupError.responseCode
-    } : null,
+    setupError: smtpSetupError,
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: parseInt(process.env.SMTP_PORT || '587', 10),
-    secure: process.env.SMTP_SECURE === 'true',
+    secure: process.env.SMTP_SECURE?.trim().toLowerCase() === 'true',
     user: process.env.SMTP_USER || null,
     from: process.env.SMTP_FROM || '"Team Task" <jerisonge0@gmail.com>'
   };
 }
 
 async function sendMail({ to, subject, html, text }) {
+  const isLocalDevelopment = !process.env.VERCEL && process.env.NODE_ENV !== 'production';
   const mailRecord = {
     id: 'mail_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
     to,
@@ -87,8 +84,10 @@ async function sendMail({ to, subject, html, text }) {
     sentAt: new Date().toISOString()
   };
 
-  emailInboxMemory.unshift(mailRecord);
-  if (emailInboxMemory.length > 50) emailInboxMemory.pop();
+  if (isLocalDevelopment) {
+    emailInboxMemory.unshift(mailRecord);
+    if (emailInboxMemory.length > 50) emailInboxMemory.pop();
+  }
 
   if (transporter && !isDevMode) {
     try {
@@ -99,13 +98,22 @@ async function sendMail({ to, subject, html, text }) {
         html,
         text: mailRecord.text
       });
-      console.log(`[MAILER] Sent real email to ${to}: ${subject} (MessageId: ${info.messageId})`);
+      console.log(`[MAILER] Sent email via SMTP (MessageId: ${info.messageId})`);
       return { success: true, realEmailDelivered: true, messageId: info.messageId };
     } catch (err) {
-      console.error(`[MAILER] Error sending email via SMTP to ${to}:`, err.message);
+      console.error('[MAILER] Error sending email via SMTP:', err.message);
       return { success: false, realEmailDelivered: false, error: err.message };
     }
   } else {
+    if (!isLocalDevelopment) {
+      console.error('[MAILER] Email was not sent because SMTP is unavailable.');
+      return {
+        success: false,
+        realEmailDelivered: false,
+        needsSmtpConfig: true
+      };
+    }
+
     console.log(`\n================== [SMTP NOT CONFIGURED] ==================`);
     console.log(`Notice: SMTP credentials are not configured in .env.`);
     console.log(`TO: ${to}`);
@@ -121,19 +129,6 @@ async function sendMail({ to, subject, html, text }) {
       needsSmtpConfig: true,
       message: 'Email saved to database and dev inspector. Real SMTP dispatch requires SMTP_USER and SMTP_PASS in .env.'
     };
-  }
-}
-
-async function sendEmailSafely(emailPromise, context) {
-  try {
-    const result = await emailPromise;
-    if (!result?.realEmailDelivered) {
-      console.error(`[MAILER] ${context} was not delivered. SMTP state: ${smtpSetupState}.`);
-    }
-    return result;
-  } catch (err) {
-    console.error(`[MAILER] ${context} failed:`, err.message);
-    return { success: false, realEmailDelivered: false, error: err.message };
   }
 }
 
@@ -290,44 +285,6 @@ async function sendLoginNotificationEmail(userEmail, userName, ip, userAgent) {
   });
 }
 
-async function sendMessageEmail(userEmail, userName, message) {
-  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const html = `
-    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
-      <h2 style="color:#4f46e5">New Team Task Message</h2>
-      <p>Hello <strong>${userName}</strong>,</p>
-      <p><strong>${message.senderName}</strong> sent you a message:</p>
-      <blockquote style="border-left:4px solid #6366f1;margin:16px 0;padding:12px;background:#f8fafc">${message.content || 'A file attachment was sent.'}</blockquote>
-      <p><a href="${appUrl}/chat" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">Open Chat</a></p>
-    </div>`;
-  return sendMail({ to: userEmail, subject: `[New Message] ${message.senderName}`, html });
-}
-
-async function sendActivityEmail(userEmail, userName, activity) {
-  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const link = activity.link ? `${appUrl}${activity.link}` : `${appUrl}/tasks`;
-  const html = `
-    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
-      <h2 style="color:#4f46e5">${activity.title}</h2>
-      <p>Hello <strong>${userName}</strong>,</p>
-      <p>${activity.message}</p>
-      <p><a href="${link}" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">View in Team Task</a></p>
-    </div>`;
-  return sendMail({ to: userEmail, subject: `[Team Activity] ${activity.title}`, html });
-}
-
-async function sendSubmissionEmail(adminEmail, submission) {
-  const appUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const html = `
-    <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#334155">
-      <h2 style="color:#4f46e5">New Work Submission</h2>
-      <p><strong>${submission.userName}</strong> submitted <strong>${submission.fileName}</strong> for "${submission.taskTitle}".</p>
-      ${submission.notes ? `<p>Notes: ${submission.notes}</p>` : ''}
-      <p><a href="${appUrl}/tasks" style="display:inline-block;padding:10px 16px;background:#4f46e5;color:#fff;text-decoration:none;border-radius:8px">Review Submissions</a></p>
-    </div>`;
-  return sendMail({ to: adminEmail, subject: `[Submission] ${submission.taskTitle} - ${submission.userName}`, html });
-}
-
 function getRecentEmails() {
   return emailInboxMemory;
 }
@@ -340,10 +297,6 @@ module.exports = {
   sendAdminNewUserAlert,
   sendTaskAssignedEmail,
   sendLoginNotificationEmail,
-  sendMessageEmail,
-  sendActivityEmail,
-  sendSubmissionEmail,
-  sendEmailSafely,
   getRecentEmails,
   getMailerStatus
 };

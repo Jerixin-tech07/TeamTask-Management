@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
 import Navbar from './components/Navbar';
 import ToastContainer from './components/Toast';
 import AuthModal from './components/AuthModal';
@@ -21,7 +22,6 @@ import SpreadsheetLogsView from './views/SpreadsheetLogsView';
 import TeamMembersView from './views/TeamMembersView';
 import FilesManagerView from './views/FilesManagerView';
 import ChatView from './views/ChatView';
-import GroupsView from './views/GroupsView';
 
 function MainApp() {
   const { isAuthenticated, user, isLoading, showLaunchScreen, dismissLaunchScreen } = useAuth();
@@ -45,12 +45,9 @@ function MainApp() {
 
   const handleTaskRefresh = () => setTasksRefreshTrigger(prev => prev + 1);
 
-  // Auto-switch view if non-admin tries to view admin-only view
-  React.useEffect(() => {
-    if (!isAdmin && (activeView === 'dashboard' || activeView === 'logs' || activeView === 'team' || activeView === 'credentials')) {
-      setActiveView('tasks');
-    }
-  }, [isAdmin, activeView]);
+  const visibleView = !isAdmin && ['dashboard', 'logs', 'team', 'credentials'].includes(activeView)
+    ? 'tasks'
+    : activeView;
 
   if (isLoading) {
     return (
@@ -70,7 +67,7 @@ function MainApp() {
   if (!isAuthenticated) {
     return (
       <>
-        <AuthModal onOpenDevMailbox={() => setIsDevMailboxOpen(true)} />
+        <AuthModal />
         <ToastContainer />
       </>
     );
@@ -90,7 +87,7 @@ function MainApp() {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Top Navigation */}
       <Navbar
-        activeView={activeView}
+        activeView={visibleView}
         onOpenDevMailbox={() => setIsDevMailboxOpen(true)}
         onOpenAdminProfile={() => setIsAdminProfileOpen(true)}
         isIdCardOpen={isIdCardOpen}
@@ -107,30 +104,29 @@ function MainApp() {
         width: '100%',
         overflowX: 'hidden'
       }}>
-        {isAdmin && activeView === 'dashboard' && (
+        {isAdmin && visibleView === 'dashboard' && (
           <AdminDashboardView
             onNavigate={setActiveView}
             onOpenCreateTask={() => { setEditingTask(null); setIsCreateTaskOpen(true); }}
           />
         )}
 
-        {activeView === 'tasks' && (
+        {visibleView === 'tasks' && (
           <TasksBoardView
             onOpenCreateTask={() => { setEditingTask(null); setIsCreateTaskOpen(true); }}
             onOpenEditTask={handleOpenEditTask}
             onOpenSubmitWork={(task) => setSubmittingWorkTask(task)}
-            onPreviewFile={(file) => setPreviewFile(file)}
             refreshTrigger={tasksRefreshTrigger}
           />
         )}
 
-        {isAdmin && activeView === 'logs' && (
+        {isAdmin && visibleView === 'logs' && (
           <SpreadsheetLogsView
             onViewProfile={(member) => setSelectedUserProfileId(member.id)}
           />
         )}
 
-        {isAdmin && activeView === 'team' && (
+        {isAdmin && visibleView === 'team' && (
           <TeamMembersView
             onStartChat={handleStartChatWithUser}
             onOpenCreateTask={() => { setEditingTask(null); setIsCreateTaskOpen(true); }}
@@ -138,24 +134,19 @@ function MainApp() {
           />
         )}
 
-        {isAdmin && activeView === 'credentials' && (
+        {isAdmin && visibleView === 'credentials' && (
           <CredentialsView />
         )}
 
-        {activeView === 'files' && (
+        {visibleView === 'files' && (
           <FilesManagerView onPreviewFile={(file) => setPreviewFile(file)} />
         )}
 
-        {activeView === 'chat' && (
+        {visibleView === 'chat' && (
           <ChatView
             initialContact={chatTargetUser}
-            onPreviewFile={(file) => setPreviewFile(file)}
             onViewProfile={(contact) => setSelectedUserProfileId(contact.id)}
           />
-        )}
-
-        {activeView === 'groups' && (
-          <GroupsView onViewProfile={(memberId) => setSelectedUserProfileId(memberId)} />
         )}
       </main>
 
@@ -175,6 +166,7 @@ function MainApp() {
 
       {/* Modals */}
       <CreateTaskModal
+        key={`${isCreateTaskOpen}-${editingTask?.id ?? 'new'}`}
         isOpen={isCreateTaskOpen}
         onClose={() => { setIsCreateTaskOpen(false); setEditingTask(null); }}
         initialTask={editingTask}
@@ -182,6 +174,7 @@ function MainApp() {
       />
 
       <SubmitWorkModal
+        key={`${Boolean(submittingWorkTask)}-${submittingWorkTask?.id ?? 'task'}`}
         isOpen={!!submittingWorkTask}
         onClose={() => setSubmittingWorkTask(null)}
         task={submittingWorkTask}
@@ -206,11 +199,12 @@ function MainApp() {
         onClose={() => setSelectedUserProfileId(null)}
         userId={selectedUserProfileId}
         onStartChat={(member) => { setSelectedUserProfileId(null); handleStartChatWithUser(member); }}
-        onAssignTask={(member) => { setSelectedUserProfileId(null); setEditingTask(null); setIsCreateTaskOpen(true); }}
+        onAssignTask={() => { setSelectedUserProfileId(null); setEditingTask(null); setIsCreateTaskOpen(true); }}
       />
 
       {/* Account Details Modal (Photo-only edit + Password change via OTP) */}
       <AdminProfileModal
+        key={`${isAdminProfileOpen}-${user?.id ?? 'user'}`}
         isOpen={isAdminProfileOpen}
         onClose={() => setIsAdminProfileOpen(false)}
       />
@@ -219,7 +213,6 @@ function MainApp() {
         <OonjalIdBadge
           user={user}
           onClose={() => setIsIdCardOpen(false)}
-          onOpenProfile={() => setIsAdminProfileOpen(true)}
         />
       )}
 

@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import {
   Bell, Mail, CheckCheck, CheckCircle2, MessageSquare,
   AlertCircle, Sparkles, MoreVertical, LogOut,
   LayoutDashboard, CheckSquare, TableProperties, Users,
-  FolderOpen, MessageSquare as ChatIcon, User, Settings,
-  Contact, X, Shield
+  FolderOpen, MessageSquare as ChatIcon, User,
+  Contact, Shield
 } from 'lucide-react';
 import websiteLogo from '../assets/Website Logo.png';
 import logoImg from '../assets/logo.jpg';
@@ -61,7 +61,6 @@ export default function Navbar({
     { id: 'tasks', label: 'Tasks Management', icon: <CheckSquare size={16} /> },
     { id: 'logs', label: 'Login Activity', icon: <TableProperties size={16} /> },
     { id: 'team', label: 'Team Members', icon: <Users size={16} /> },
-    { id: 'groups', label: 'Group Tasks & Chat', icon: <Users size={16} /> },
     { id: 'credentials', label: 'User Credentials', icon: <Shield size={16} /> },
     { id: 'files', label: 'User Files & Media', icon: <FolderOpen size={16} /> },
     { id: 'chat', label: 'Private Messages', icon: <ChatIcon size={16} /> },
@@ -69,15 +68,11 @@ export default function Navbar({
 
   const userNavItems = [
     { id: 'tasks', label: 'My Assigned Tasks', icon: <CheckSquare size={16} /> },
-    { id: 'groups', label: 'My Groups', icon: <Users size={16} /> },
     { id: 'chat', label: 'Chat with Admin', icon: <ChatIcon size={16} /> },
     { id: 'files', label: 'My Uploaded Files', icon: <FolderOpen size={16} /> },
   ];
 
   const navItems = isAdmin ? adminNavItems : userNavItems;
-
-  // Official Support & Helpdesk email
-  const ADMIN_HELP_EMAIL = 'jerisonge0@gmail.com';
 
   const menuItemStyle = {
     display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '9px 14px',
@@ -291,7 +286,10 @@ export default function Navbar({
                 {navItems.map((item) => (
                   <button
                     key={item.id}
-                    onClick={() => { onSetActiveView && onSetActiveView(item.id); setShowDotMenu(false); }}
+                    onClick={() => {
+                      if (onSetActiveView) onSetActiveView(item.id);
+                      setShowDotMenu(false);
+                    }}
                     style={{
                       ...menuItemStyle,
                       background: activeView === item.id ? 'rgba(99,102,241,0.12)' : 'transparent',

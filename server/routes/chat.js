@@ -4,7 +4,6 @@ const path = require('path');
 const { query } = require('../db');
 const { authenticateToken } = require('../middleware/auth');
 const { chatUpload, categorizeMime } = require('../utils/uploader');
-const { sendMessageEmail, sendEmailSafely } = require('../mailer');
 
 // Get active conversations list
 // Admin gets list of all users with unread badge & last message
@@ -220,14 +219,6 @@ router.post('/messages', authenticateToken, chatUpload.single('attachment'), asy
       receiverId,
       `${req.user.name}: ${content ? (content.length > 50 ? content.substring(0, 50) + '...' : content) : 'Attached a file'}`
     ]);
-
-    const receiver = await query.get('SELECT name, email FROM users WHERE id = ?', [receiverId]);
-    if (receiver) {
-      await sendEmailSafely(sendMessageEmail(receiver.email, receiver.name, {
-        senderName: req.user.name,
-        content: content ? content.trim() : ''
-      }), 'Message notification email');
-    }
 
     return res.status(201).json({ success: true, message: newMessage });
   } catch (err) {
